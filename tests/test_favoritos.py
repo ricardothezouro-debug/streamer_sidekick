@@ -45,6 +45,11 @@ def _janela(tmp_path, monkeypatch, favoritos):
     for metodo in ("_load_releases_async", "_check_app_update_async", "_check_plugin_updates_async",
                    "_run_startup_dialogs"):
         monkeypatch.setattr(hub.HubWindow, metodo, lambda *a, **k: None)
+    # A página de Platinas busca o catálogo no GitHub ao ser montada. Com a rede
+    # lenta, o teste terminava antes e a QThread da busca era destruída viva.
+    import streamer_sidekick.ui.platinas_page as platinas
+
+    monkeypatch.setattr(platinas.PlatinasPage, "_load_catalog", lambda *a, **k: None)
     app = QApplication.instance() or QApplication([])
     from streamer_sidekick.core.config import ConfigStore
     from streamer_sidekick.core.hotkeys import HotkeyManager
