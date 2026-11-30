@@ -229,6 +229,10 @@ class HubWindow(QMainWindow):
         app = QApplication.instance()
         if app is not None:
             app.installEventFilter(self)
+            # Cmd+Q, "Sair" no Dock e desligar o Mac não passam pelo menu da
+            # bandeja: o Qt encerra direto. Sem isto, a sincronização ao fechar
+            # só acontecia saindo pela bandeja.
+            app.aboutToQuit.connect(self._sincronizar_ao_sair)
         self._select_page("home")
         # Roda os diálogos de abertura depois que a janela aparece (não bloqueia
         # o construtor antes do show()).
@@ -2045,9 +2049,7 @@ class HubWindow(QMainWindow):
         self._close_counter_overlays()
         self.tray.hide()
         self.close()
-        # Sobe o que mudou nesta sessão (no máximo alguns segundos; sem internet,
-        # sobe na próxima abertura).
-        self.nuvem.ao_fechar()
+        self._sincronizar_ao_sair()
         app = QApplication.instance()
         if app is not None:
             app.processEvents()
@@ -2211,6 +2213,15 @@ class HubWindow(QMainWindow):
             self.nuvem.sincronizar()
         else:
             self.nuvem.verificar()
+
+    def _sincronizar_ao_sair(self) -> None:
+        """Sobe o que mudou nesta sessão (no máximo alguns segundos; sem internet,
+        sobe na próxima abertura). Chamado pela saída da bandeja e pelo
+        ``aboutToQuit``; roda uma vez só, seja qual for o caminho."""
+        if getattr(self, "_nuvem_ao_sair_feita", False):
+            return
+        self._nuvem_ao_sair_feita = True
+        self.nuvem.ao_fechar()
 
     def _presets_com_overlay(self) -> list[str]:
         """Presets com overlay aberto: a nuvem não baixa o valor deles (decisão Q34)."""
