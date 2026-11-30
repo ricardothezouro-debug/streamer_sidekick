@@ -4,6 +4,8 @@ name: Nuvem viva
 # requisicao. Duas chamadas por semana bastam para nao pausar. O uso real dos
 # usuarios tambem conta; isto e so a rede de seguranca.
 #
+# A chamada tem de dar certo (200). Requisicao recusada nao conta como uso.
+#
 # Atencao: o GitHub desliga workflows agendados em repositorios sem commit
 # por 60 dias. Se o projeto pausar mesmo assim, e so restaurar no painel.
 
@@ -25,12 +27,15 @@ jobs:
             echo "Faltam os secrets SUPABASE_URL e SUPABASE_ANON_KEY no repositorio."
             exit 1
           fi
-          codigo=$(curl -s -o /dev/null -w '%{http_code}' \
+          codigo=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
             -H "apikey: $SUPABASE_ANON_KEY" \
-            "$SUPABASE_URL/rest/v1/profiles?select=id&limit=1")
+            -H "Content-Type: application/json" -d '{}' \
+            "$SUPABASE_URL/rest/v1/rpc/ping")
           echo "HTTP $codigo"
-          # 200 (com RLS devolve lista vazia) ou 401 servem: o projeto respondeu.
-          case "$codigo" in
-            200|401|403) exit 0 ;;
-            *) echo "O projeto nao respondeu como esperado (pausado?)"; exit 1 ;;
-          esac
+          # So 200 conta. Uma requisicao recusada (401/403) nao conta como
+          # atividade para o Supabase: foi assim que o projeto pausou em
+          # novembro de 2026 com este workflow "passando".
+          if [ "$codigo" != "200" ]; then
+            echo "O projeto nao respondeu 200. Pausado? Faltou rodar o ping() do schema.sql?"
+            exit 1
+          fi

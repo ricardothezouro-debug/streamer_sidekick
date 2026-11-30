@@ -226,6 +226,23 @@ grant execute on function public.admin_set_profile(uuid, boolean, boolean) to au
 grant execute on function public.is_admin() to authenticated;
 grant execute on function public.is_active() to authenticated;
 
+-- ========================================================== keep-alive ==
+
+-- O plano gratuito pausa o projeto depois de 7 dias sem atividade. O
+-- keep-alive do GitHub chamava uma tabela que recusa quem nao esta logado
+-- (HTTP 401), e isso nao contou como atividade: o projeto pausou em
+-- novembro de 2026 com o ping rodando duas vezes por semana. Esta funcao
+-- faz uma consulta de verdade, sem ler dado de ninguem, e responde 200.
+create or replace function public.ping()
+returns integer
+language sql
+stable
+as $$
+  select 1;
+$$;
+
+grant execute on function public.ping() to anon, authenticated;
+
 -- ============================================================== pronto ==
 -- Depois do SEU primeiro login pelo app, rode UMA vez (troque o e-mail):
 --
