@@ -89,6 +89,15 @@ class ArquivosRemotos:
             raise OSError(f"não deu para baixar {caminho} (HTTP {status})")
         return base64.b64decode(linhas[0]["content_b64"])
 
+    def tudo(self) -> list[tuple[str, bytes]]:
+        """Todos os arquivos vivos da pessoa, com o conteúdo, numa chamada só."""
+        status, linhas = self._chamar("GET", "/rest/v1/files?select=path,content_b64,deleted",
+                                      acesso=self._acesso.token)
+        if status != 200 or not isinstance(linhas, list):
+            raise OSError(f"não deu para ler os arquivos da nuvem (HTTP {status})")
+        return [(linha["path"], base64.b64decode(linha.get("content_b64") or ""))
+                for linha in linhas if not linha.get("deleted") and linha.get("path")]
+
     def excluir(self, caminho: str) -> None:
         """Marca o arquivo como apagado. A linha fica, para os outros PCs saberem."""
         self._gravar_linha({"user_id": self._acesso.usuario, "path": caminho, "content_b64": "",
@@ -455,3 +464,16 @@ class _Backup:
                 continue  # não é pasta de backup do app: não mexe
             if pasta.is_dir() and (self._hoje - dia).days > self.DIAS:
                 shutil.rmtree(pasta, ignore_errors=True)
+
+
+def caminho_seguro(destino: Path, caminho_logico: str) -> Optional[Path]:
+    """Onde gravar um arquivo que veio da nuvem, dentro de ``destino``.
+
+    ``None`` para caminho que sairia da pasta (``..``, barra invertida, absoluto)
+    ou que fica vazio: o que vem da nuvem nunca grava fora do lugar escolhido.
+    """
+    partes = caminho_logico.split("/")
+    if (not caminho_logico or "\\" in caminho_logico or caminho_logico.startswith("/")
+            or any(parte in ("", ".", "..") for parte in partes) or ":" in partes[0]):
+        return None
+    return Path(destino).joinpath(*partes)
