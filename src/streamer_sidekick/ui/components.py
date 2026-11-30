@@ -985,6 +985,7 @@ class NeonProgressBar(QWidget):
         super().__init__(parent)
         self._value = 0.0
         self._indeterminate = False
+        self._show_percent = True
         self._phase = 0
         self.setMinimumHeight(22)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
@@ -1001,6 +1002,12 @@ class NeonProgressBar(QWidget):
         self._timer.stop()
         self._value = max(0.0, min(1.0, value / 100.0))
         self.setAccessibleName(f"Progresso: {int(round(self._value * 100))}%")
+        self.update()
+
+    def setShowPercent(self, on: bool) -> None:  # noqa: N802 (API do Qt)
+        """Esconde o "42%" à direita. Para progresso que não é porcentagem de
+        trabalho (uma espera, por exemplo), o número só confunde."""
+        self._show_percent = bool(on)
         self.update()
 
     def setIndeterminate(self, on: bool = True) -> None:  # noqa: N802
@@ -1026,7 +1033,7 @@ class NeonProgressBar(QWidget):
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
-        label_w = 0 if self._indeterminate else 52
+        label_w = 0 if (self._indeterminate or not self._show_percent) else 52
         track_w = max(0, self.width() - label_w)
         step = self.SEGMENT_W + self.GAP
         count = max(1, (track_w + self.GAP) // step)
@@ -1043,7 +1050,7 @@ class NeonProgressBar(QWidget):
             rect = QRectF(i * step, y, self.SEGMENT_W, h)
             on = (i in lit) if self._indeterminate else (i < filled)
             painter.fillRect(rect, tokens.color("success") if on else tokens.color("hairline"))
-        if not self._indeterminate:
+        if not self._indeterminate and self._show_percent:
             painter.setPen(tokens.color("ink"))
             painter.setFont(hud_font(22))
             painter.drawText(QRectF(track_w, 0, label_w, self.height()),

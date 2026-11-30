@@ -30,8 +30,12 @@ _PAGINA = (
 )
 
 
-def receber_pelo_navegador(montar_url: Callable[[str], str], prazo: float = 300.0) -> str:
-    """Abre o login no navegador e devolve o código que voltou para o app."""
+def receber_pelo_navegador(montar_url: Callable[[str], str], prazo: float = 300.0,
+                           cancelar: Callable[[], bool] = lambda: False) -> str:
+    """Abre o login no navegador e devolve o código que voltou para o app.
+
+    ``cancelar``: a tela devolve ``True`` quando a pessoa desiste; a espera para
+    em até um segundo e a porta é liberada."""
     resultado: dict[str, str] = {}
 
     class Retorno(http.server.BaseHTTPRequestHandler):
@@ -60,10 +64,12 @@ def receber_pelo_navegador(montar_url: Callable[[str], str], prazo: float = 300.
         webbrowser.open(montar_url(retorno))
         limite = time.monotonic() + prazo
         servidor.timeout = 1.0
-        while not resultado and time.monotonic() < limite:
+        while not resultado and time.monotonic() < limite and not cancelar():
             servidor.handle_request()
     finally:
         servidor.server_close()
+    if not resultado and cancelar():
+        raise ErroDeLogin("o login foi cancelado")
     if not resultado:
         raise ErroDeLogin("o login não voltou a tempo; tente de novo")
     if not resultado.get("codigo"):
