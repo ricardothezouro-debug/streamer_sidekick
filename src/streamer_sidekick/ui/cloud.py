@@ -126,6 +126,8 @@ class ControleDaNuvem(QObject):
     sincronizou = Signal(object)
     #: Uma mensagem curta para o painel ("O login foi cancelado.").
     aviso = Signal(str)
+    #: (pasta, caminhos gravados) de um "Baixar tudo" que terminou.
+    baixou_tudo = Signal(object, object)
 
     def __init__(self, config: Any, dados: Path, presets_abertos: Callable[[], Iterable[str]] = lambda: (),
                  nuvem: Optional[Any] = None, receber_codigo: Optional[Callable[..., str]] = None,
@@ -224,6 +226,17 @@ class ControleDaNuvem(QObject):
                     lambda relatorio: self._ao_sincronizar(relatorio, manual))
         return True
 
+    def baixar_tudo(self, pasta_escolhida: Path) -> bool:
+        """Salva tudo que está na nuvem numa pasta nova dentro de ``pasta_escolhida``.
+        Nunca mistura com o que já está lá: cada vez é uma pasta com a data."""
+        if not self.ligada() or self.ocupada():
+            return False
+        destino = pasta_nova(Path(pasta_escolhida), self._agora())
+        self._mudar(SINCRONIZANDO, self.conta)
+        self._rodar(lambda: self._nuvem.baixar_tudo(destino),
+                    lambda resultado: self._ao_baixar_tudo(destino, resultado))
+        return True
+
     def ao_fechar(self, limite: float = 8.0) -> None:
         """Sincroniza antes de o app sair, esperando no máximo ``limite`` segundos.
 
@@ -259,6 +272,14 @@ class ControleDaNuvem(QObject):
                 self.config.set(agenda.ULTIMA_MANUAL, agora)
         self._mudar(conta.estado, conta if conta.email or conta.estado != CONECTADA else self.conta)
         self.sincronizou.emit(relatorio)
+
+    def _ao_baixar_tudo(self, destino: Path, resultado: Any) -> None:
+        conta, gravados = resultado
+        self._mudar(conta.estado, conta if conta.email else self.conta)
+        if conta.estado != CONECTADA:
+            self.aviso.emit("Não deu para baixar agora: a nuvem não respondeu. Nada foi gravado.")
+            return
+        self.baixou_tudo.emit(destino, gravados)
 
     def _ao_falhar(self, erro: BaseException) -> None:
         if isinstance(erro, ErroDeLogin):
@@ -437,6 +458,13 @@ class PainelDaNuvem(NeonPanel):
         layout.addWidget(self.recado)
 
         rodape_ = QHBoxLayout()
+        self.botao_baixar = QPushButton("Baixar tudo para uma pasta")
+        self.botao_baixar.setToolTip(
+            "Salva uma cópia do que está na nuvem em arquivos simples (.txt, .json, .png). "
+            "Não muda nada no app."
+        )
+        self.botao_baixar.clicked.connect(self._escolher_pasta_e_baixar)
+        rodape_.addWidget(self.botao_baixar)
         backup = QPushButton("Abrir backup da nuvem")
         backup.setToolTip("O que a sincronização substituiu neste PC fica guardado por 30 dias.")
         backup.clicked.connect(self._abrir_backup)
@@ -455,6 +483,7 @@ class PainelDaNuvem(NeonPanel):
         controle.mudou.connect(self._ao_mudar)
         controle.aviso.connect(self.recado.setText)
         controle.sincronizou.connect(self._ao_sincronizar)
+        controle.baixou_tudo.connect(self._ao_baixar_tudo)
         self._ao_mudar(controle.estado, controle.conta)
 
     # ------------------------------------------------------------ reações
@@ -502,7 +531,24 @@ class PainelDaNuvem(NeonPanel):
         self.botao_sair.setVisible(ligada and conectada)
         self.botao_sair.setEnabled(estado != SINCRONIZANDO)
         self.caixa_sync.setVisible(ligada and estado in (CONECTADA, SINCRONIZANDO, INDISPONIVEL))
+        self.botao_baixar.setVisible(ligada and estado in (CONECTADA, SINCRONIZANDO))
+        self.botao_baixar.setEnabled(estado == CONECTADA)
         self._atualizar_espera()
+
+    def _escolher_pasta_e_baixar(self) -> None:
+        from PySide6.QtWidgets import QFileDialog
+
+        pasta = QFileDialog.getExistingDirectory(self, "Onde salvar a cópia da nuvem", str(Path.home()))
+        if pasta:
+            self.recado.setText("Baixando…")
+            self.controle.baixar_tudo(Path(pasta))
+
+    def _ao_baixar_tudo(self, destino: Path, gravados: list) -> None:
+        if not gravados:
+            self.recado.setText("A nuvem está vazia: não havia nada para baixar.")
+            return
+        self.recado.setText(f"Salvei {len(gravados)} arquivo(s) em {destino}.")
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(destino)))
 
     def _ao_sincronizar(self, relatorio: Any) -> None:
         if relatorio.conta.estado != CONECTADA:
@@ -607,6 +653,17 @@ class EscolhaDoModo(QDialog):
     def _escolher(self, valor: str) -> None:
         self.escolha = valor
         self.accept()
+
+
+def pasta_nova(dentro_de: Path, quando: datetime) -> Path:
+    """``Streamer Sidekick (nuvem) 2026-11-30``; se já existir, ganha " (2)"."""
+    base = f"Streamer Sidekick (nuvem) {quando:%Y-%m-%d}"
+    destino = dentro_de / base
+    numero = 2
+    while destino.exists():
+        destino = dentro_de / f"{base} ({numero})"
+        numero += 1
+    return destino
 
 
 def pasta_do_backup(dados: Path) -> Path:

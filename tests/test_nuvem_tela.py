@@ -213,3 +213,26 @@ def test_o_fim_da_sincronizacao_roda_na_thread_da_tela(app, config):
     controle.sincronizar(manual=True)
     esperar(controle)
     assert threads and all(t is app.thread() for t in threads)
+
+
+def test_baixar_tudo_vai_para_uma_pasta_nova_com_a_data(app, config, tmp_path):
+    config.set(agenda.MODO, agenda.NUVEM)
+    agora = datetime(2026, 11, 30, 14, 0, 0)
+
+    class ComArquivos(NuvemFalsa):
+        def baixar_tudo(self, destino):
+            destino.mkdir(parents=True)
+            (destino / "a.txt").write_text("x")
+            return Conta(CONECTADA, email="gamox@exemplo.com"), ["marcador/a.txt"]
+
+    controle = controle_com(config, ComArquivos(), agora=lambda: agora)
+    recebidos = []
+    controle.baixou_tudo.connect(lambda pasta, gravados: recebidos.append((pasta, gravados)))
+    (tmp_path / "Streamer Sidekick (nuvem) 2026-11-30").mkdir()  # já baixou hoje uma vez
+
+    assert controle.baixar_tudo(tmp_path) is True
+    esperar(controle)
+    pasta, gravados = recebidos[0]
+    assert pasta.name == "Streamer Sidekick (nuvem) 2026-11-30 (2)", "não pode misturar com a cópia anterior"
+    assert gravados == ["marcador/a.txt"]
+    assert controle.faltam() == timedelta(0), "baixar tudo não mexe na espera do botão"
