@@ -110,6 +110,34 @@ class Nuvem:
             # refaz só o que faltou (o que já subiu aparece igual dos dois lados).
             return sync.Relatorio(conta=Conta(INDISPONIVEL, motivo=str(erro)), simulado=simular)
 
+    def baixar_tudo(self, destino: Path) -> tuple[Conta, list[str]]:
+        """Salva tudo que está na nuvem dentro de ``destino``, em arquivos simples
+        (.txt, .json, .png), na mesma organização da nuvem. Não mexe nos dados
+        que o app usa neste PC nem na base da sincronização: é uma cópia para a
+        pessoa guardar ou levar (PRIVACIDADE.md, "Baixar tudo").
+
+        Devolve a conta e os caminhos gravados. Desconectada, desativada ou
+        indisponível: nada é gravado.
+        """
+        from streamer_sidekick.core.cloud import sync
+
+        conta, acesso = self._abrir()
+        if acesso is None:
+            return conta, []
+        try:
+            arquivos = sync.ArquivosRemotos(self._chamar, acesso).tudo()
+        except (_Indisponivel, OSError) as erro:
+            return Conta(INDISPONIVEL, motivo=str(erro)), []
+        gravados: list[str] = []
+        for caminho, conteudo in arquivos:
+            alvo = sync.caminho_seguro(Path(destino), caminho)
+            if alvo is None:
+                continue
+            alvo.parent.mkdir(parents=True, exist_ok=True)
+            alvo.write_bytes(conteudo)
+            gravados.append(caminho)
+        return conta, gravados
+
     def sair(self) -> None:
         """Encerra a sessão: no servidor, quando dá; neste PC, sempre."""
         refresh = self._sessao.load()

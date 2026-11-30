@@ -70,6 +70,15 @@ from streamer_sidekick.ui.app_update import AppUpdateCheckWorker, AppUpdateDialo
 from streamer_sidekick.ui.feedback import FeedbackDialog
 from streamer_sidekick.ui.welcome import WelcomeDialog
 from streamer_sidekick.ui.platinas_page import PlatinasPage
+from streamer_sidekick.ui.cloud import (
+    ControleDaNuvem,
+    EscolhaDoModo,
+    PainelDaNuvem,
+    pasta_do_backup,
+    rodape as rodape_da_nuvem,
+)
+from streamer_sidekick.core.cloud import agenda as agenda_da_nuvem
+from streamer_sidekick.core.paths import app_data_dir
 
 try:
     import pyautogui
@@ -208,6 +217,11 @@ class HubWindow(QMainWindow):
 
         self.pages = QStackedWidget()
         self.page_indexes: dict[str, int] = {}
+        self.cloud_status_label: Optional[QLabel] = None
+        # Modo nuvem: roda em segundo plano; o rodapé e as páginas reagem quando termina.
+        self.nuvem = ControleDaNuvem(config, app_data_dir(), presets_abertos=self._presets_com_overlay)
+        self.nuvem.sincronizou.connect(self._apos_sincronizar)
+        self.nuvem.mudou.connect(lambda *_args: self._atualizar_rodape_da_nuvem())
         self.setCentralWidget(self._build_shell())
         self._create_tray()
         self._wire_dock_reopen()
@@ -215,6 +229,10 @@ class HubWindow(QMainWindow):
         app = QApplication.instance()
         if app is not None:
             app.installEventFilter(self)
+            # Cmd+Q, "Sair" no Dock e desligar o Mac não passam pelo menu da
+            # bandeja: o Qt encerra direto. Sem isto, a sincronização ao fechar
+            # só acontecia saindo pela bandeja.
+            app.aboutToQuit.connect(self._sincronizar_ao_sair)
         self._select_page("home")
         # Roda os diálogos de abertura depois que a janela aparece (não bloqueia
         # o construtor antes do show()).
@@ -222,6 +240,8 @@ class HubWindow(QMainWindow):
 
     def _run_startup_dialogs(self) -> None:
         self._maybe_show_onboarding()
+        self._maybe_ask_cloud_mode()
+        self._start_cloud()
         self._maybe_show_updated_toast()
         # Antes de oferecer a atualização de novo: se a última tentativa falhou,
         # o usuário precisa saber POR QUÊ. Sem isso ele fica num loop de
@@ -318,7 +338,12 @@ class HubWindow(QMainWindow):
         footer = QVBoxLayout()
         footer.setContentsMargins(6, 0, 0, 0)
         footer.setSpacing(0)
+        self.cloud_status_label = QLabel("")
+        self.cloud_status_label.setObjectName("SidebarStatus")
+        self.cloud_status_label.setToolTip("Modo nuvem. Detalhes em Configurações.")
+        self.cloud_status_label.setVisible(False)
         footer.addWidget(status)
+        footer.addWidget(self.cloud_status_label)
         footer.addWidget(version)
         outer.addLayout(footer)
         return sidebar
@@ -1466,6 +1491,8 @@ class HubWindow(QMainWindow):
         layout.addWidget(behavior_box)
         layout.addWidget(folders_box)
         layout.addWidget(backup_box)
+        # Age na hora; não depende do "Salvar configurações" de baixo.
+        layout.addWidget(PainelDaNuvem(self.nuvem, self._abrir_backup_da_nuvem))
         layout.addLayout(save_row)
         layout.addWidget(self._info_block("Dados do app", f"Configuração central: {self.config.path}"))
         layout.addStretch(1)
@@ -2022,6 +2049,7 @@ class HubWindow(QMainWindow):
         self._close_counter_overlays()
         self.tray.hide()
         self.close()
+        self._sincronizar_ao_sair()
         app = QApplication.instance()
         if app is not None:
             app.processEvents()
@@ -2159,6 +2187,77 @@ class HubWindow(QMainWindow):
             self.add_plugin_card.set_update_badge(count)
 
     # ---- Auto-update do app --------------------------------------------
+
+    def _maybe_ask_cloud_mode(self) -> None:
+        """Uma vez: na primeira abertura, ou para quem já usava o app antes da nuvem."""
+        if self.nuvem.escolheu():
+            return
+        dialogo = EscolhaDoModo(self)
+        dialogo.exec()
+        if dialogo.escolha == agenda_da_nuvem.NUVEM:
+            # Grava a escolha direto (sem verificar a conta): o login vem a seguir
+            # e um pedido de cada vez.
+            self.config.set(agenda_da_nuvem.MODO, agenda_da_nuvem.NUVEM)
+            self._select_page("settings")
+            self.nuvem.entrar()
+        else:
+            self.config.set(agenda_da_nuvem.MODO, agenda_da_nuvem.LOCAL)
+
+    def _start_cloud(self) -> None:
+        """Ao abrir: sincroniza (ou só confere a conta, se a automática está desligada).
+        Em segundo plano; o app já está usável enquanto isso."""
+        if not self.nuvem.ligada() or self.nuvem.ocupada():
+            self._atualizar_rodape_da_nuvem()
+            return
+        if self.nuvem.automatica():
+            self.nuvem.sincronizar()
+        else:
+            self.nuvem.verificar()
+
+    def _sincronizar_ao_sair(self) -> None:
+        """Sobe o que mudou nesta sessão (no máximo alguns segundos; sem internet,
+        sobe na próxima abertura). Chamado pela saída da bandeja e pelo
+        ``aboutToQuit``; roda uma vez só, seja qual for o caminho."""
+        if getattr(self, "_nuvem_ao_sair_feita", False):
+            return
+        self._nuvem_ao_sair_feita = True
+        self.nuvem.ao_fechar()
+
+    def _presets_com_overlay(self) -> list[str]:
+        """Presets com overlay aberto: a nuvem não baixa o valor deles (decisão Q34)."""
+        return [overlay.save_file.stem.removesuffix("_state") for overlay in self._live_counter_overlays()]
+
+    def _apos_sincronizar(self, relatorio: object) -> None:
+        """Recarrega o que a sincronização mudou neste PC."""
+        mudou = [*getattr(relatorio, "baixou", []), *getattr(relatorio, "juntou", []),
+                 *getattr(relatorio, "excluiu", [])]
+        if any(c.startswith("marcador/") for c in mudou):
+            self._refresh_marker_page()
+        if any(c.startswith("contador/") for c in mudou):
+            self._refresh_counter_page()
+        if any(c.startswith("platinas/") for c in mudou) and self.platinas_page is not None:
+            # O guia aberto tem o progresso na memória: sem reabrir, o próximo
+            # clique regravaria o arquivo sem o que acabou de chegar.
+            self.platinas_page.recarregar_guias_abertos()
+        if any(c.startswith("preferencias/") for c in mudou):
+            self._reflow_favorites(force=True)
+            if self.content_surface is not None:
+                self.content_surface.set_wallpaper(str(self.config.get("hub.wallpaper", tokens.DEFAULT_WALLPAPER)))
+            self._reregister_hotkeys()
+        self._atualizar_rodape_da_nuvem()
+
+    def _atualizar_rodape_da_nuvem(self) -> None:
+        if self.cloud_status_label is None:
+            return
+        texto, papel = rodape_da_nuvem(self.nuvem)
+        self.cloud_status_label.setText(texto)
+        self.cloud_status_label.setVisible(bool(texto))
+        self.cloud_status_label.setStyleSheet(f"color: {tokens.hex_(papel)};")
+
+    def _abrir_backup_da_nuvem(self) -> None:
+        pasta = pasta_do_backup(app_data_dir())
+        pasta.mkdir(parents=True, exist_ok=True)
+        open_path(pasta)
 
     def _maybe_show_onboarding(self) -> None:
         """Mostra o tour de boas-vindas na primeira execução."""

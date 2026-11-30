@@ -48,6 +48,9 @@ class Relatorio:
     baixou: list[str] = field(default_factory=list)
     juntou: list[str] = field(default_factory=list)
     excluiu: list[str] = field(default_factory=list)
+    #: Mudou neste PC durante a sincronização (uma marcação feita no meio, por
+    #: exemplo): não foi tocado agora e entra na próxima.
+    adiados: list[str] = field(default_factory=list)
     simulado: bool = False
 
 
@@ -59,6 +62,10 @@ class _Local:
     gravar: Callable[[bytes], None]
     #: ``None``: não se apaga (as preferências existem sempre).
     apagar: Optional[Callable[[], None]]
+
+
+class MudouDuranteASincronizacao(Exception):
+    """O arquivo do PC mudou entre a leitura e a gravação da sincronização."""
 
 
 class ArquivosRemotos:
@@ -81,6 +88,15 @@ class ArquivosRemotos:
         if status != 200 or not isinstance(linhas, list) or not linhas:
             raise OSError(f"não deu para baixar {caminho} (HTTP {status})")
         return base64.b64decode(linhas[0]["content_b64"])
+
+    def tudo(self) -> list[tuple[str, bytes]]:
+        """Todos os arquivos vivos da pessoa, com o conteúdo, numa chamada só."""
+        status, linhas = self._chamar("GET", "/rest/v1/files?select=path,content_b64,deleted",
+                                      acesso=self._acesso.token)
+        if status != 200 or not isinstance(linhas, list):
+            raise OSError(f"não deu para ler os arquivos da nuvem (HTTP {status})")
+        return [(linha["path"], base64.b64decode(linha.get("content_b64") or ""))
+                for linha in linhas if not linha.get("deleted") and linha.get("path")]
 
     def excluir(self, caminho: str) -> None:
         """Marca o arquivo como apagado. A linha fica, para os outros PCs saberem."""
@@ -145,6 +161,21 @@ def sincronizar(dados: Path, remotos: ArquivosRemotos, conta: Conta, simular: bo
 def _sincronizar_um(chave: str, area: "_Area", local: Optional[_Local], remoto: Optional[dict[str, Any]],
                     base: "_Base", backup: "_Backup", remotos: ArquivosRemotos, relatorio: Relatorio,
                     simular: bool, aberto: bool) -> None:
+    listas = (relatorio.subiu, relatorio.baixou, relatorio.juntou, relatorio.excluiu)
+    antes = [len(lista) for lista in listas]
+    try:
+        _decidir(chave, area, local, remoto, base, backup, remotos, relatorio, simular, aberto)
+    except MudouDuranteASincronizacao:
+        # A base não foi marcada para este arquivo: a próxima vez decide de novo,
+        # já com o que entrou no meio.
+        for lista, tamanho in zip(listas, antes):
+            del lista[tamanho:]
+        relatorio.adiados.append(remoto["path"] if remoto else (local.caminho if local else chave))
+
+
+def _decidir(chave: str, area: "_Area", local: Optional[_Local], remoto: Optional[dict[str, Any]],
+             base: "_Base", backup: "_Backup", remotos: ArquivosRemotos, relatorio: Relatorio,
+             simular: bool, aberto: bool) -> None:
     anterior = base.get(chave)
     vivo = remoto is not None and not remoto.get("deleted")
     caminho = remoto["path"] if remoto else (local.caminho if local else chave)  # reaproveita a caixa da nuvem
@@ -304,10 +335,34 @@ def _arquivos(prefixo: str, pasta: Path, padrao: str, ignorados: frozenset[str])
         if nome in ignorados or nome.endswith(_TEMPORARIOS) or not arquivo.is_file():
             continue
         conteudo = arquivo.read_bytes()
+        lido = _hash(conteudo)
         caminho = prefixo + arquivo.relative_to(pasta).as_posix()
-        locais[caminho.lower()] = _Local(caminho, conteudo, _hash(conteudo),
-                                         lambda novo, alvo=arquivo: _gravar(alvo, novo), arquivo.unlink)
+
+        def gravar(novo: bytes, alvo: Path = arquivo, lido: str = lido) -> None:
+            _conferir(alvo, lido)
+            _gravar(alvo, novo)
+
+        def apagar(alvo: Path = arquivo, lido: str = lido) -> None:
+            _conferir(alvo, lido)
+            alvo.unlink()
+
+        locais[caminho.lower()] = _Local(caminho, conteudo, lido, gravar, apagar)
     return locais
+
+
+def _conferir(arquivo: Path, lido: str) -> None:
+    """Antes de sobrescrever ou apagar: o arquivo ainda é o que foi lido?
+
+    A sincronização roda em segundo plano enquanto o app segue aberto. Uma
+    marcação feita entre a leitura e a gravação seria apagada pela regravação.
+    Se o arquivo mudou, ele fica como está e entra na próxima sincronização.
+    """
+    try:
+        atual = _hash(arquivo.read_bytes())
+    except FileNotFoundError:
+        atual = None
+    if atual != lido:
+        raise MudouDuranteASincronizacao(str(arquivo))
 
 
 def _hash(conteudo: bytes) -> str:
@@ -409,3 +464,16 @@ class _Backup:
                 continue  # não é pasta de backup do app: não mexe
             if pasta.is_dir() and (self._hoje - dia).days > self.DIAS:
                 shutil.rmtree(pasta, ignore_errors=True)
+
+
+def caminho_seguro(destino: Path, caminho_logico: str) -> Optional[Path]:
+    """Onde gravar um arquivo que veio da nuvem, dentro de ``destino``.
+
+    ``None`` para caminho que sairia da pasta (``..``, barra invertida, absoluto)
+    ou que fica vazio: o que vem da nuvem nunca grava fora do lugar escolhido.
+    """
+    partes = caminho_logico.split("/")
+    if (not caminho_logico or "\\" in caminho_logico or caminho_logico.startswith("/")
+            or any(parte in ("", ".", "..") for parte in partes) or ":" in partes[0]):
+        return None
+    return Path(destino).joinpath(*partes)
