@@ -373,6 +373,7 @@ class PlatinasPage(QWidget):
             return
         window = QWidget()  # top-level (sem parent) → janela independente
         window.setObjectName("GuideWindow")
+        window.setProperty("guide_id", plugin.id)
         window.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
         window.setWindowTitle(f"{plugin.name} — Streamer Sidekick")
         icon = QGuiApplication.windowIcon()
@@ -391,6 +392,35 @@ class PlatinasPage(QWidget):
         window.raise_()
         window.activateWindow()
         self._show_browse()
+
+    def recarregar_guias_abertos(self) -> None:
+        """Reconstrói os guias abertos, aqui e em janelas, a partir do disco.
+
+        Chamado depois que a sincronização da nuvem baixou progresso. O guia lê
+        o progress.json quando abre e regrava o arquivo inteiro a cada clique:
+        sem reconstruir, o próximo clique apagaria o que veio do outro PC, e a
+        sincronização seguinte entenderia que a pessoa desmarcou.
+        """
+        if self._current_guide is not None and self.stack.currentIndex() == self.guide_index:
+            self._open_guide(self._current_guide)
+        for window in list(self._windows):
+            plugin = self.manager.get(str(window.property("guide_id") or ""))
+            layout = window.layout()
+            if plugin is None or layout is None:
+                continue
+            while layout.count():
+                item = layout.takeAt(0)
+                antigo = item.widget()
+                if antigo is not None:
+                    encerrar = getattr(antigo, "encerrar", None)
+                    if callable(encerrar):
+                        try:
+                            encerrar()
+                        except Exception:  # noqa: BLE001 -- um guia não derruba o hub
+                            pass
+                    antigo.setParent(None)
+                    antigo.deleteLater()
+            layout.addWidget(self._build_guide_widget(plugin))
 
     def _forget_window(self, window: QWidget) -> None:
         try:
