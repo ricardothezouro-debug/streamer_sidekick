@@ -6,12 +6,12 @@
       "description": "Guia PT-BR completo: rota de 90 passos, 67 peixes, localizador de itens, santuários, docas e os 40 troféus.",
       "repo": "ricardothezouro-debug/Assistente-de-platina-Dredge",
       "ref": "main",
-      "version": "1.0.2",
+      "version": "1.0.4",
       "src_subdir": "src",
       "module": "platina_dredge.module",
       "accent": "#73AAA5",
       "min_sidekick_version": "0.6.0",
-      "changelog": "Progresso e imagens agora funcionam no macOS: o guia grava na pasta de dados do sistema e as imagens voltaram a carregar."
+      "changelog": "Topo com movimento: as trocas de nível agora deslizam (o conteúdo desce e o cabeçalho abre como cortina, a 60 fps), o balão de progresso nasce sobre a barra e voa até o lugar dele; o brilho da bolinha ficou redondo; e o rodapé virou um \"?\"."
     },
     {
       "id": "house-flipper",
@@ -19,12 +19,12 @@
       "description": "Guia PT-BR do jogo base: rota cronológica, os 10 compradores com receita, as 37 casas e os 24 troféus.",
       "repo": "ricardothezouro-debug/House-fliper-assistente-de-platina",
       "ref": "master",
-      "version": "1.0.2",
+      "version": "1.0.4",
       "src_subdir": "src",
       "module": "platina_house_flipper.module",
       "accent": "#4F8DFF",
       "min_sidekick_version": "0.6.0",
-      "changelog": "Progresso e imagens agora funcionam no macOS: o guia grava na pasta de dados do sistema e as imagens voltaram a carregar."
+      "changelog": "Topo com movimento: as trocas de nível agora deslizam (o conteúdo desce e o cabeçalho abre como cortina, a 60 fps), o balão de progresso nasce sobre a barra e voa até o lugar dele; o brilho da bolinha ficou redondo; e o rodapé virou um \"?\"."
     },
     {
       "id": "wolong",
@@ -32,12 +32,78 @@
       "description": "Guia PT-BR do jogo base: as 46 batalhas na ordem, 75 coletáveis com local, as 145 bandeiras e os 51 troféus.",
       "repo": "ricardothezouro-debug/Guia-de-Platina-Wolong",
       "ref": "main",
-      "version": "1.0.1",
+      "version": "1.0.3",
       "src_subdir": "src",
       "module": "platina_wolong.module",
       "accent": "#C8102E",
       "min_sidekick_version": "0.6.0",
-      "changelog": "Progresso e imagens agora funcionam no macOS: o guia grava na pasta de dados do sistema e as imagens voltaram a carregar."
+      "changelog": "Topo com movimento: as trocas de nível agora deslizam (o conteúdo desce e o cabeçalho abre como cortina, a 60 fps), o balão de progresso nasce sobre a barra e voa até o lugar dele; o brilho da bolinha ficou redondo; e o rodapé virou um \"?\"."
+    },
+    {
+      "id": "kh1-final-mix",
+      "name": "Kingdom Hearts Final Mix — Platina",
+      "description": "Guia PT-BR do PS4: as 31 paradas na ordem de jogo com 145 passos, coletáveis e foto, os 99 dálmatas, as 46 trinities e os 56 troféus.",
+      "repo": "ricardothezouro-debug/Guia-De-Platina-KingdomHearts1",
+      "ref": "main",
+      "version": "1.0.2",
+      "src_subdir": "src",
+      "module": "platina_kh1.module",
+      "accent": "#3E6BE8",
+      "min_sidekick_version": "0.7.1",
+      "changelog": "Topo com movimento: as trocas de nível agora deslizam (o conteúdo desce e o cabeçalho abre como cortina, a 60 fps), o balão de progresso nasce sobre a barra e voa até o lugar dele; o brilho da bolinha ficou redondo; e o rodapé virou um \"?\"."
+    },
+    {
+      "id": "witcher3-base",
+      "name": "The Witcher 3: Wild Hunt, platina do jogo base",
+      "description": "Guia PT-BR para uma campanha na Marcha da Morte, com portões de segurança, escolhas perdíveis, Gwent por região e as 53 conquistas do jogo base no PS5 Remastered.",
+      "repo": "ricardothezouro-debug/Platina-The-Witcher-3",
+      "ref": "main",
+      "version": "1.1.0",
+      "src_subdir": "src",
+      "module": "platina_witcher3.module",
+      "accent": "#37F2FF",
+      "icon": "assets/icon.png",
+      "min_sidekick_version": "0.7.1",
+      "changelog": "Builds do patch 5.0: Urso, Grifo e Gato, com as 12 habilidades para equipar, a ordem de compra pela árvore nova e onde achar cada conjunto no jogo base. A aba Regiões virou o mapa de cada região (contratos, Locais de Poder com foto e o que dá para ignorar) e parou de repetir os objetivos da aba Agora."
+    },
+    {
+      "id": "alan-wake-remastered",
+      "name": "Alan Wake Remastered: Platina",
+      "description": "Guia PT-BR do PS4/PS5: duas zeradas, os 298 coletáveis do jogo base na ordem e com foto, os perdíveis no ponto exato e os 51 troféus.",
+      "repo": "ricardothezouro-debug/Guia-de-Platina-Alan-wake-Remastered",
+      "ref": "main",
+      "version": "1.0.1",
+      "src_subdir": "src",
+      "module": "platina_alan_wake.module",
+      "accent": "#F2C14E",
+      "min_sidekick_version": "0.7.1",
+      "changelog": "Fotos mais confiáveis: o guia tenta baixar de novo sozinho quando uma foto falha e, se ainda assim não vier, mostra o motivo e um botão “Tentar de novo” (ou “Recarregar fotos que falharam”, no topo da Rota). Antes algumas fotos ficavam como indisponíveis mesmo com o site no ar."
+    },
+    {
+      "id": "re-code-veronica-x",
+      "name": "Resident Evil Code: Veronica X: Platina",
+      "description": "Guia PT-BR da versão de PS4 que roda no PS5: as runs, os perdíveis no ponto em que somem, os 23 arquivos, as regras do rank A, o Battle Game e os 30 troféus.",
+      "repo": "ricardothezouro-debug/Platina-Resident-evil-code-veronica",
+      "ref": "main",
+      "version": "1.0.0",
+      "src_subdir": "src",
+      "module": "platina_re_cv.module",
+      "accent": "#C7323E",
+      "min_sidekick_version": "0.7.1",
+      "changelog": "Primeira versão: o plano de runs (história limpando os perdíveis, Battle Game, rank A), os perdíveis na ordem com o ponto exato em que somem, o local dos 23 arquivos, a lista de conferência do rank A, o Battle Game com os cinco personagens e os 30 troféus."
+    },
+    {
+      "id": "kh2-final-mix",
+      "name": "Kingdom Hearts II Final Mix: Platina",
+      "description": "Guia PT-BR do PS4, tudo no Critical em um save: a rota visita a visita com os 301 baús e as 144 peças, as 13 lutas de dados, as copas, a nave, a síntese e os 51 troféus.",
+      "repo": "ricardothezouro-debug/KH2StreamerSidekick",
+      "ref": "main",
+      "version": "1.0.0",
+      "src_subdir": "src",
+      "module": "platina_kh2.module",
+      "accent": "#FF9F43",
+      "min_sidekick_version": "0.7.1",
+      "changelog": "Primeira versão: a rota em 57 paradas no Critical, com foto de 300 baús e de 142 peças, a lista de conferência antes da porta final, a estratégia das lutas do pós-jogo, os contadores do diário e da nave e um caminho mais fácil para quem não joga no Critical."
     }
   ]
 }
