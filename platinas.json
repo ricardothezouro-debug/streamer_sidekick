@@ -91,6 +91,19 @@
       "accent": "#C7323E",
       "min_sidekick_version": "0.7.1",
       "changelog": "Primeira versão: o plano de runs (história limpando os perdíveis, Battle Game, rank A), os perdíveis na ordem com o ponto exato em que somem, o local dos 23 arquivos, a lista de conferência do rank A, o Battle Game com os cinco personagens e os 30 troféus."
+    },
+    {
+      "id": "kh2-final-mix",
+      "name": "Kingdom Hearts II Final Mix: Platina",
+      "description": "Guia PT-BR do PS4, tudo no Critical em um save: a rota visita a visita com os 301 baús e as 144 peças, as 13 lutas de dados, as copas, a nave, a síntese e os 51 troféus.",
+      "repo": "ricardothezouro-debug/KH2StreamerSidekick",
+      "ref": "main",
+      "version": "1.0.0",
+      "src_subdir": "src",
+      "module": "platina_kh2.module",
+      "accent": "#FF9F43",
+      "min_sidekick_version": "0.7.1",
+      "changelog": "Primeira versão: a rota em 57 paradas no Critical, com foto de 300 baús e de 142 peças, a lista de conferência antes da porta final, a estratégia das lutas do pós-jogo, os contadores do diário e da nave e um caminho mais fácil para quem não joga no Critical."
     }
   ]
 }
