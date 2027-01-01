@@ -117,6 +117,19 @@
       "accent": "#9BC53D",
       "min_sidekick_version": "0.7.1",
       "changelog": "Primeira versão do guia, com a rota dividida por capítulo e foto ou mapa de cada emblema, tesouro e arma do caminho."
+    },
+    {
+      "id": "amnesia-bunker-ps4",
+      "name": "Amnesia The Bunker: Platina",
+      "description": "Guia PT-BR do PS4, área por área: as 52 anotações, as 20 chapas, os 11 armários e as 7 bolsas com foto, na ordem do caminho. Depois a partida dos três ouros, com lugar para anotar os seus códigos.",
+      "repo": "ricardothezouro-debug/amnesiaBunkerStreamerSidekick",
+      "ref": "main",
+      "version": "1.0.0",
+      "src_subdir": "src",
+      "module": "platina_bunker.module",
+      "accent": "#C8553D",
+      "min_sidekick_version": "0.7.1",
+      "changelog": "Primeira versão do guia: rota em uma volta só pelo bunker, foto de cada coletável, aviso do que dá para perder e a segunda partida dos três ouros."
     }
   ]
 }
