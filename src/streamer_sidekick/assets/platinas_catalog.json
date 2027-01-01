@@ -104,6 +104,19 @@
       "accent": "#FF9F43",
       "min_sidekick_version": "0.7.1",
       "changelog": "Os 16 baús do prólogo com foto e caixa. A rota agora leva sozinha a tudo: Orichalcum+, receitas, formas, summons e Limits aparecem na parada certa, com uma volta só por mundo e o material para juntar em cada um. Melhor lugar para subir cada forma, e o que impede a Antiform de vir. Correção: o Bumble Buster não pede mais Magnega, que só vem depois."
+    },
+    {
+      "id": "re5-ps4",
+      "name": "Resident Evil 5: Platina",
+      "description": "Guia PT-BR do PS4, capítulo por capítulo: os 30 emblemas, os 50 tesouros e as armas com foto, na ordem do caminho. Depois as 27 armas juntas, rank S, figuras, Professional e os 51 troféus.",
+      "repo": "ricardothezouro-debug/RE5-guia-StreamerSidekick",
+      "ref": "main",
+      "version": "1.0.0",
+      "src_subdir": "src",
+      "module": "platina_re5.module",
+      "accent": "#9BC53D",
+      "min_sidekick_version": "0.7.1",
+      "changelog": "Primeira versão do guia, com a rota dividida por capítulo e foto ou mapa de cada emblema, tesouro e arma do caminho."
     }
   ]
 }
