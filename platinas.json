@@ -111,12 +111,12 @@
       "description": "Guia PT-BR do PS4, capítulo por capítulo: os 30 emblemas, os 50 tesouros e as armas com foto, na ordem do caminho. Depois as 27 armas juntas, rank S, figuras, Professional e os 51 troféus.",
       "repo": "ricardothezouro-debug/RE5-guia-StreamerSidekick",
       "ref": "main",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "src_subdir": "src",
       "module": "platina_re5.module",
       "accent": "#9BC53D",
       "min_sidekick_version": "0.7.1",
-      "changelog": "Primeira versão do guia, com a rota dividida por capítulo e foto ou mapa de cada emblema, tesouro e arma do caminho."
+      "changelog": "Guia mais enxuto: saiu o passo a passo de como avançar na fase e de como vencer chefe. Cada capítulo mostra só os troféus que valem a pena ali, emblemas, tesouros, armas e os avisos de perdível, com as mesmas fotos. Suas marcações de coletáveis e troféus continuam."
     },
     {
       "id": "amnesia-bunker-ps4",
